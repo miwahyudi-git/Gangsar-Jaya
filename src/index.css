@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f2f5f4;
+    background-image: radial-gradient(
+      ellipse 85% 42% at 50% -6%,
+      rgba(15, 118, 110, 0.085),
+      transparent 70%
+    );
+    background-attachment: fixed;
+    color: #0f172a;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background-color: rgba(15, 118, 110, 0.16);
+    color: #0f3d38;
+  }
+}
+
+@layer components {
+  .surface-panel {
+    background-color: #ffffff;
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    border-radius: 1rem;
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.03),
+      0 10px 28px -16px rgba(15, 23, 42, 0.08);
+  }
+
+  .surface-tint {
+    background-color: #f6f9f8;
+    border: 1px solid rgba(203, 213, 225, 0.7);
+    border-radius: 0.875rem;
+  }
+
+  .hero-teal-band {
+    background: linear-gradient(135deg, #0b3330 0%, #115e59 55%, #0f766e 100%);
+    color: #ffffff;
+    box-shadow:
+      0 1px 2px rgba(11, 51, 48, 0.12),
+      0 14px 30px -16px rgba(15, 118, 110, 0.35);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Latar pola kotak halus untuk panel editorial halaman masuk */
+.bg-ledger-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Latar papan catur halus untuk pratinjau logo transparan */
+.bg-logo-checker {
+  background-color: #f8fafc;
+  background-image:
+    linear-gradient(45deg, #eef2f1 25%, transparent 25%),
+    linear-gradient(-45deg, #eef2f1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eef2f1 75%),
+    linear-gradient(-45deg, transparent 75%, #eef2f1 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Tombol Masuk dengan Google sesuai panduan merek resmi */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  appearance: none;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  box-sizing: border-box;
+  color: #0f172a;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-height: 48px;
+  letter-spacing: 0.01em;
+  outline: none;
+  overflow: hidden;
+  padding: 0 20px;
+  position: relative;
+  text-align: center;
+  transition:
+    background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.gsi-material-button:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #0f766e;
+  box-shadow: 0 4px 12px -4px rgba(15, 118, 110, 0.18);
+  transform: translateY(-1px);
+}
+
+.gsi-material-button:active:not(:disabled) {
+  background-color: #f1f5f9;
+  transform: translateY(0);
+}
+
+.gsi-material-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.gsi-material-button:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 12px;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+}
+
+.gsi-material-button-icon {
+  height: 20px;
+  min-width: 20px;
+  width: 20px;
+}
+
+.gsi-material-button-contents {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

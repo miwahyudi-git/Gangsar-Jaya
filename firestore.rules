@@ -1,0 +1,481 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Jaring Pengaman Global (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitif Validasi Global
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptionalIsoDate(val) {
+      return val is string && (val == '' || isIsoDate(val));
+    }
+
+    // 1. UjiSambungan (Tahap 0)
+    function isValidUjiSambungan(data) {
+      return data.keys().hasAll(['ownerId', 'ownerEmail', 'catatan', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerEmail', 'catatan', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() >= 3
+        && data.ownerEmail.size() <= 254
+        && data.ownerEmail == request.auth.token.email
+        && data.catatan is string
+        && data.catatan.size() >= 1
+        && data.catatan.size() <= 200
+        && data.status is string
+        && data.status == 'terhubung'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /uji_sambungan/{testId} {
+      allow get: if isSignedIn() && isValidId(testId) && resource != null && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(testId) && isValidUjiSambungan(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(testId) && isValidUjiSambungan(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['catatan', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(testId) && resource != null && existing().ownerId == request.auth.uid;
+    }
+
+    // 2. ProfilUsaha
+    function isValidProfilUsaha(data) {
+      return data.keys().hasAll(['ownerId', 'namaUsaha', 'alamat', 'noHp', 'namaPenandatangan', 'jabatanPenandatangan', 'logoDataUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'namaUsaha', 'alamat', 'noHp', 'namaPenandatangan', 'jabatanPenandatangan', 'logoDataUrl', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.namaUsaha is string && data.namaUsaha.size() >= 1 && data.namaUsaha.size() <= 120
+        && data.alamat is string && data.alamat.size() <= 300
+        && data.noHp is string && data.noHp.size() <= 40
+        && data.namaPenandatangan is string && data.namaPenandatangan.size() <= 100
+        && data.jabatanPenandatangan is string && data.jabatanPenandatangan.size() <= 100
+        && data.logoDataUrl is string && data.logoDataUrl.size() <= 150000
+        && data.logoDataUrl.matches('^(|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /profil_usaha/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && (
+        profileId == 'profil_' + request.auth.uid ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(profileId)
+        && profileId == 'profil_' + request.auth.uid
+        && isValidProfilUsaha(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(profileId)
+        && isValidProfilUsaha(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['namaUsaha', 'alamat', 'noHp', 'namaPenandatangan', 'jabatanPenandatangan', 'logoDataUrl', 'updatedAt']);
+    }
+
+    // 3. Lembaga (tanpa hapus, hanya nonaktif)
+    function isValidLembaga(data) {
+      return data.keys().hasAll(['ownerId', 'nama', 'penanggungJawab', 'alamat', 'noHp', 'npsn', 'npwp', 'aktif', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nama', 'penanggungJawab', 'alamat', 'noHp', 'npsn', 'npwp', 'aktif', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160
+        && data.penanggungJawab is string && data.penanggungJawab.size() >= 1 && data.penanggungJawab.size() <= 120
+        && data.alamat is string && data.alamat.size() >= 1 && data.alamat.size() <= 300
+        && data.noHp is string && data.noHp.size() >= 1 && data.noHp.size() <= 40
+        && data.npsn is string && data.npsn.size() <= 30
+        && data.npwp is string && data.npwp.size() <= 30
+        && data.aktif is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /lembaga/{lembagaId} {
+      allow get: if isSignedIn() && isValidId(lembagaId) && resource != null && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(lembagaId) && isValidLembaga(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(lembagaId) && isValidLembaga(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'penanggungJawab', 'alamat', 'noHp', 'npsn', 'npwp', 'aktif', 'updatedAt']);
+    }
+
+    // 4. Barang (tanpa hapus, hanya nonaktif)
+    function isValidBarang(data) {
+      return data.keys().hasAll(['ownerId', 'nama', 'satuan', 'kategori', 'hargaDefault', 'aktif', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nama', 'satuan', 'kategori', 'hargaDefault', 'aktif', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 160
+        && data.satuan is string && data.satuan.size() >= 1 && data.satuan.size() <= 40
+        && data.kategori is string && data.kategori.size() <= 80
+        && data.hargaDefault is int && data.hargaDefault >= 0
+        && data.aktif is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /barang/{barangId} {
+      allow get: if isSignedIn() && isValidId(barangId) && resource != null && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(barangId) && isValidBarang(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(barangId) && isValidBarang(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nama', 'satuan', 'kategori', 'hargaDefault', 'aktif', 'updatedAt']);
+    }
+
+    // 5. Counters (nomor urut per jenis dan bulan; mendukung penyesuaian ulang saat transaksi dihapus)
+    function isValidCounter(data) {
+      return data.keys().hasAll(['ownerId', 'jenis', 'periode', 'lastNumber', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'jenis', 'periode', 'lastNumber', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.jenis is string && data.jenis in ['BAST', 'INV', 'SJ']
+        && data.periode is string && data.periode.size() == 6 && data.periode.matches('^[0-9]{6}$')
+        && data.lastNumber is int && data.lastNumber >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isSignedIn() && isValidId(counterId) && (
+        (resource == null && counterId.matches('^' + request.auth.uid + '_(BAST|INV|SJ)_[0-9]{6}$')) ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(counterId) && isValidCounter(incoming())
+        && counterId == incoming().ownerId + '_' + incoming().jenis + '_' + incoming().periode
+        && incoming().lastNumber == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(counterId) && isValidCounter(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().jenis == existing().jenis
+        && incoming().periode == existing().periode
+        && incoming().lastNumber >= 1
+        && incoming().lastNumber <= existing().lastNumber + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastNumber', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(counterId) && resource != null && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. PoNumbers (penjaga keunikan nomor PO)
+    function isValidPoNumber(data) {
+      return data.keys().hasAll(['ownerId', 'nomorPO', 'transaksiId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nomorPO', 'transaksiId', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.nomorPO is string && data.nomorPO.size() >= 1 && data.nomorPO.size() <= 80
+        && data.transaksiId is string && isValidId(data.transaksiId)
+        && data.status is string && data.status in ['POSTED', 'BATAL']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /po_numbers/{poKey} {
+      allow get: if isSignedIn() && isValidId(poKey) && (
+        (resource == null && poKey.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')) ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(poKey) && isValidPoNumber(incoming())
+        && poKey.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')
+        && existsAfter(/databases/$(database)/documents/transaksi/$(incoming().transaksiId))
+        && incoming().status == 'POSTED'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(poKey) && isValidPoNumber(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'BATAL'
+        && incoming().ownerId == existing().ownerId
+        && incoming().nomorPO == existing().nomorPO
+        && incoming().transaksiId == existing().transaksiId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(poKey) && resource != null && existing().ownerId == request.auth.uid;
+    }
+
+    // 7. BastNumbers (penjaga keunikan nomor BAST asli dari PDF)
+    function isValidBastNumber(data) {
+      return data.keys().hasAll(['ownerId', 'nomorBastAsli', 'transaksiId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'nomorBastAsli', 'transaksiId', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.nomorBastAsli is string && data.nomorBastAsli.size() >= 1 && data.nomorBastAsli.size() <= 100
+        && data.transaksiId is string && isValidId(data.transaksiId)
+        && data.status is string && data.status in ['POSTED', 'BATAL']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /bast_numbers/{bastKey} {
+      allow get: if isSignedIn() && isValidId(bastKey) && (
+        (resource == null && bastKey.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')) ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(bastKey) && isValidBastNumber(incoming())
+        && bastKey.matches('^' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')
+        && existsAfter(/databases/$(database)/documents/transaksi/$(incoming().transaksiId))
+        && incoming().status == 'POSTED'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(bastKey) && isValidBastNumber(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'BATAL'
+        && incoming().ownerId == existing().ownerId
+        && incoming().nomorBastAsli == existing().nomorBastAsli
+        && incoming().transaksiId == existing().transaksiId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(bastKey) && resource != null && existing().ownerId == request.auth.uid;
+    }
+
+    // 8. Transaksi
+    function isValidSnapshotLembaga(snap) {
+      return snap is map
+        && snap.keys().hasAll(['nama', 'penanggungJawab', 'alamat', 'noHp', 'npsn', 'npwp'])
+        && snap.keys().hasOnly(['nama', 'penanggungJawab', 'alamat', 'noHp', 'npsn', 'npwp'])
+        && snap.nama is string && snap.nama.size() >= 1 && snap.nama.size() <= 160
+        && snap.penanggungJawab is string && snap.penanggungJawab.size() >= 1 && snap.penanggungJawab.size() <= 120
+        && snap.alamat is string && snap.alamat.size() >= 1 && snap.alamat.size() <= 300
+        && snap.noHp is string && snap.noHp.size() >= 1 && snap.noHp.size() <= 40
+        && snap.npsn is string && snap.npsn.size() <= 30
+        && snap.npwp is string && snap.npwp.size() <= 30;
+    }
+
+    function isValidFileIds(f) {
+      return f is map
+        && f.keys().hasAll(['po', 'bast', 'nota', 'suratJalan'])
+        && f.keys().hasOnly(['po', 'bast', 'nota', 'suratJalan'])
+        && f.po is string && f.po.size() <= 200
+        && f.bast is string && f.bast.size() <= 200
+        && f.nota is string && f.nota.size() <= 200
+        && f.suratJalan is string && f.suratJalan.size() <= 200;
+    }
+
+    function isValidTransaksi(data) {
+      return data.keys().hasAll([
+          'ownerId', 'requestId', 'sumber', 'lembagaId', 'snapshotLembaga',
+          'items', 'itemCount', 'tanggalBast', 'tanggalPosting', 'tanggalPO',
+          'sumberDana', 'status', 'bruto', 'ppn', 'pph22', 'dppNilaiLain',
+          'dppPph', 'biayaPengiriman', 'nilaiBersih', 'nomorPO', 'nomorBastAsli',
+          'nomorBAST', 'nomorNota', 'fileIds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'requestId', 'sumber', 'lembagaId', 'snapshotLembaga',
+          'items', 'itemCount', 'tanggalBast', 'tanggalPosting', 'tanggalPO',
+          'sumberDana', 'status', 'bruto', 'ppn', 'pph22', 'dppNilaiLain',
+          'dppPph', 'biayaPengiriman', 'nilaiBersih', 'nomorPO', 'nomorBastAsli',
+          'nomorBAST', 'nomorNota', 'fileIds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.requestId is string && isValidId(data.requestId)
+        && data.sumber is string && data.sumber in ['MANUAL', 'PO']
+        && data.lembagaId is string && isValidId(data.lembagaId)
+        && isValidSnapshotLembaga(data.snapshotLembaga)
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['barangId', 'namaBarang', 'satuan', 'qtyDiterima', 'qtyDitagih', 'hargaSatuan'])
+        && data.itemCount is int && data.itemCount == data.items.size()
+        && isIsoDate(data.tanggalBast)
+        && isIsoDate(data.tanggalPosting)
+        && data.tanggalPosting == data.tanggalBast
+        && isOptionalIsoDate(data.tanggalPO)
+        && data.sumberDana is string && data.sumberDana.size() <= 100
+        && data.status is string && data.status in ['POSTED', 'BATAL']
+        && data.bruto is int && data.bruto >= 0
+        && data.ppn is int && data.ppn >= 0
+        && data.pph22 is int && data.pph22 >= 0
+        && data.dppNilaiLain is int && data.dppNilaiLain >= 0
+        && data.dppPph is int && data.dppPph >= 0
+        && data.biayaPengiriman is int && data.biayaPengiriman >= 0
+        && data.nilaiBersih is int && data.nilaiBersih == data.bruto - data.ppn - data.pph22
+        && data.nomorPO is string && data.nomorPO.size() <= 80
+        && data.nomorBastAsli is string && data.nomorBastAsli.size() <= 100
+        && data.nomorBAST is string && data.nomorBAST.size() >= 1 && data.nomorBAST.size() <= 40
+        && data.nomorNota is string && data.nomorNota.size() >= 1 && data.nomorNota.size() <= 40
+        && isValidFileIds(data.fileIds)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /transaksi/{transaksiId} {
+      allow get: if isSignedIn() && isValidId(transaksiId) && (
+        (resource == null && transaksiId.matches('^tx_' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')) ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(transaksiId)
+        && transaksiId == incoming().requestId
+        && isValidTransaksi(incoming())
+        && exists(/databases/$(database)/documents/lembaga/$(incoming().lembagaId))
+        && get(/databases/$(database)/documents/lembaga/$(incoming().lembagaId)).data.ownerId == request.auth.uid
+        && incoming().status == 'POSTED'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(transaksiId)
+        && isValidTransaksi(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'BATAL'
+        && incoming().ownerId == existing().ownerId
+        && incoming().requestId == existing().requestId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nomorBAST', 'nomorNota', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(transaksiId) && resource != null && existing().ownerId == request.auth.uid;
+    }
+
+    // 9. Dokumen (BAST, INV, SJ)
+    function isValidDokumen(data) {
+      return data.keys().hasAll(['ownerId', 'transaksiId', 'jenis', 'nomor', 'tanggal', 'snapshot', 'fileId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'transaksiId', 'jenis', 'nomor', 'tanggal', 'snapshot', 'fileId', 'status', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.transaksiId is string && isValidId(data.transaksiId)
+        && data.jenis is string && data.jenis in ['BAST', 'INV', 'SJ']
+        && data.nomor is string && data.nomor.size() >= 1 && data.nomor.size() <= 40
+        && isIsoDate(data.tanggal)
+        && data.snapshot is map && data.snapshot.keys().size() <= 12
+        && data.fileId is string && data.fileId.size() <= 200
+        && data.status is string && data.status in ['TERBIT', 'BATAL']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /dokumen/{dokumenId} {
+      allow get: if isSignedIn() && isValidId(dokumenId) && (
+        (resource == null && dokumenId.matches('^tx_' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$')) ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(dokumenId) && isValidDokumen(incoming())
+        && existsAfter(/databases/$(database)/documents/transaksi/$(incoming().transaksiId))
+        && incoming().status == 'TERBIT'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(dokumenId) && isValidDokumen(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'BATAL'
+        && incoming().ownerId == existing().ownerId
+        && incoming().transaksiId == existing().transaksiId
+        && incoming().jenis == existing().jenis
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().nomor == existing().nomor && incoming().diff(existing()).affectedKeys().hasOnly(['fileId', 'tanggal', 'updatedAt'])) ||
+          (incoming().nomor == existing().nomor && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nomor', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(dokumenId) && resource != null && existing().ownerId == request.auth.uid;
+    }
+
+    // 10. Audit (append-only)
+    function isValidAudit(data) {
+      return data.keys().hasAll(['ownerId', 'waktu', 'aksi', 'entitasId', 'ringkasan'])
+        && data.keys().hasOnly(['ownerId', 'waktu', 'aksi', 'entitasId', 'ringkasan'])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.waktu is timestamp && data.waktu == request.time
+        && data.aksi is string && data.aksi.size() >= 1 && data.aksi.size() <= 80
+        && data.entitasId is string && data.entitasId.size() >= 1 && data.entitasId.size() <= 128
+        && data.ringkasan is string && data.ringkasan.size() >= 1 && data.ringkasan.size() <= 200;
+    }
+
+    match /audit/{auditId} {
+      allow get: if isSignedIn() && isValidId(auditId) && resource != null && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(auditId) && isValidAudit(incoming());
+    }
+
+    // 11. DriveConfig (sinkronisasi folder Google Drive per akun)
+    function isValidDriveConfig(data) {
+      return data.keys().hasAll([
+          'ownerId', 'rootId', 'rootName',
+          'poId', 'poName', 'bastId', 'bastName',
+          'notaId', 'notaName', 'suratJalanId', 'suratJalanName',
+          'lastSyncedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'rootId', 'rootName',
+          'poId', 'poName', 'bastId', 'bastName',
+          'notaId', 'notaName', 'suratJalanId', 'suratJalanName',
+          'lastSyncedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.rootId is string && data.rootId.size() >= 1 && data.rootId.size() <= 200
+        && data.rootName is string && data.rootName.size() >= 1 && data.rootName.size() <= 200
+        && data.poId is string && data.poId.size() <= 200
+        && data.poName is string && data.poName.size() <= 200
+        && data.bastId is string && data.bastId.size() <= 200
+        && data.bastName is string && data.bastName.size() <= 200
+        && data.notaId is string && data.notaId.size() <= 200
+        && data.notaName is string && data.notaName.size() <= 200
+        && data.suratJalanId is string && data.suratJalanId.size() <= 200
+        && data.suratJalanName is string && data.suratJalanName.size() <= 200
+        && data.lastSyncedAt is string && data.lastSyncedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /drive_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && (
+        configId == 'drive_' + request.auth.uid ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(configId)
+        && configId == 'drive_' + request.auth.uid
+        && isValidDriveConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(configId)
+        && isValidDriveConfig(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'rootId', 'rootName',
+          'poId', 'poName', 'bastId', 'bastName',
+          'notaId', 'notaName', 'suratJalanId', 'suratJalanName',
+          'lastSyncedAt', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(configId) && resource != null && existing().ownerId == request.auth.uid;
+    }
+  }
+}

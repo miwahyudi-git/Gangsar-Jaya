@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "UjiSambungan": {
+      "title": "UjiSambungan",
+      "description": "Dokumen uji tulis dan baca Cloud Firestore pada Tahap 0.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "minLength": 3, "maxLength": 254, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
+        "catatan": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["terhubung"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerEmail", "catatan", "status", "createdAt", "updatedAt"]
+    },
+    "ProfilUsaha": {
+      "title": "ProfilUsaha",
+      "description": "Identitas Gangsar Jaya dan penandatangan untuk dokumen BAST, Nota, dan Surat Jalan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namaUsaha": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "alamat": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "noHp": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "namaPenandatangan": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "jabatanPenandatangan": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "logoDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 150000,
+          "pattern": "^(|data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "namaUsaha", "alamat", "noHp", "namaPenandatangan", "jabatanPenandatangan", "logoDataUrl", "createdAt", "updatedAt"]
+    },
+    "Lembaga": {
+      "title": "Lembaga",
+      "description": "Data master lembaga atau customer (dari input manual maupun ekstraksi PO/BAST) dengan status aktif/nonaktif tanpa hapus.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "penanggungJawab": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "alamat": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "noHp": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "npsn": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "npwp": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nama", "penanggungJawab", "alamat", "noHp", "npsn", "npwp", "aktif", "createdAt", "updatedAt"]
+    },
+    "Barang": {
+      "title": "Barang",
+      "description": "Data master barang atau jasa dengan status aktif/nonaktif tanpa hapus.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nama": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "satuan": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "kategori": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "hargaDefault": { "type": "integer" },
+        "aktif": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nama", "satuan", "kategori", "hargaDefault", "aktif", "createdAt", "updatedAt"]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Penghitung nomor urut dokumen per jenis dan bulan (YYYYMM).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jenis": { "type": "string", "enum": ["BAST", "INV", "SJ"] },
+        "periode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "lastNumber": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "jenis", "periode", "lastNumber", "updatedAt"]
+    },
+    "PoNumber": {
+      "title": "PoNumber",
+      "description": "Penjaga keunikan nomor PO agar nomor PO yang sama tidak tercatat dua kali.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomorPO": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "transaksiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["POSTED", "BATAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nomorPO", "transaksiId", "status", "createdAt", "updatedAt"]
+    },
+    "BastNumber": {
+      "title": "BastNumber",
+      "description": "Penjaga keunikan nomor BAST asli dari PDF agar dokumen BAST yang sama tidak tercatat dua kali.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomorBastAsli": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "transaksiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["POSTED", "BATAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "nomorBastAsli", "transaksiId", "status", "createdAt", "updatedAt"]
+    },
+    "Transaksi": {
+      "title": "Transaksi",
+      "description": "Transaksi penjualan (Manual/PO) ber-ID requestId dengan snapshot lembaga, rincian pajak PO, dan nilai bulat rupiah.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sumber": { "type": "string", "enum": ["MANUAL", "PO"] },
+        "lembagaId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "snapshotLembaga": { "type": "object" },
+        "items": { "type": "array" },
+        "itemCount": { "type": "integer" },
+        "tanggalBast": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "tanggalPosting": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "tanggalPO": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "sumberDana": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["POSTED", "BATAL"] },
+        "bruto": { "type": "integer" },
+        "ppn": { "type": "integer" },
+        "pph22": { "type": "integer" },
+        "dppNilaiLain": { "type": "integer" },
+        "dppPph": { "type": "integer" },
+        "biayaPengiriman": { "type": "integer" },
+        "nilaiBersih": { "type": "integer" },
+        "nomorPO": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "nomorBastAsli": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "nomorBAST": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "nomorNota": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fileIds": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "requestId", "sumber", "lembagaId", "snapshotLembaga",
+        "items", "itemCount", "tanggalBast", "tanggalPosting", "tanggalPO",
+        "sumberDana", "status", "bruto", "ppn", "pph22", "dppNilaiLain",
+        "dppPph", "biayaPengiriman", "nilaiBersih", "nomorPO", "nomorBastAsli",
+        "nomorBAST", "nomorNota", "fileIds", "createdAt", "updatedAt"
+      ]
+    },
+    "Dokumen": {
+      "title": "Dokumen",
+      "description": "Dokumen terbit (BAST, INV, SJ) yang terhubung ke transaksi dan ID file Google Drive.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transaksiId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jenis": { "type": "string", "enum": ["BAST", "INV", "SJ"] },
+        "nomor": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "tanggal": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "snapshot": { "type": "object" },
+        "fileId": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "status": { "type": "string", "enum": ["TERBIT", "BATAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "transaksiId", "jenis", "nomor", "tanggal", "snapshot", "fileId", "status", "createdAt", "updatedAt"]
+    },
+    "Audit": {
+      "title": "Audit",
+      "description": "Jejak audit append-only untuk operasi penting.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "waktu": { "type": "string", "format": "date-time" },
+        "aksi": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "entitasId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ringkasan": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "required": ["ownerId", "waktu", "aksi", "entitasId", "ringkasan"]
+    },
+    "DriveConfig": {
+      "title": "DriveConfig",
+      "description": "Konfigurasi folder Google Drive yang disinkronkan oleh pengguna dari Pengaturan.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rootId": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "rootName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "poId": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "poName": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "bastId": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "bastName": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "notaId": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "notaName": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "suratJalanId": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "suratJalanName": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "lastSyncedAt": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "rootId",
+        "rootName",
+        "poId",
+        "poName",
+        "bastId",
+        "bastName",
+        "notaId",
+        "notaName",
+        "suratJalanId",
+        "suratJalanName",
+        "lastSyncedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/uji_sambungan/{testId}": {
+      "schema": { "$ref": "#/entities/UjiSambungan" },
+      "description": "Dokumen uji sambungan Tahap 0 per akun Google."
+    },
+    "/profil_usaha/{profileId}": {
+      "schema": { "$ref": "#/entities/ProfilUsaha" },
+      "description": "Profil usaha Gangsar Jaya per akun."
+    },
+    "/lembaga/{lembagaId}": {
+      "schema": { "$ref": "#/entities/Lembaga" },
+      "description": "Master data lembaga/customer (tanpa hapus, hanya nonaktif)."
+    },
+    "/barang/{barangId}": {
+      "schema": { "$ref": "#/entities/Barang" },
+      "description": "Master data barang/jasa (tanpa hapus, hanya nonaktif)."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Nomor urut dokumen per jenis dan bulan."
+    },
+    "/po_numbers/{poKey}": {
+      "schema": { "$ref": "#/entities/PoNumber" },
+      "description": "Penjaga keunikan nomor PO per pengguna."
+    },
+    "/bast_numbers/{bastKey}": {
+      "schema": { "$ref": "#/entities/BastNumber" },
+      "description": "Penjaga keunikan nomor BAST asli dari dokumen PDF per pengguna."
+    },
+    "/transaksi/{transaksiId}": {
+      "schema": { "$ref": "#/entities/Transaksi" },
+      "description": "Transaksi penjualan ber-ID requestId untuk mencegah duplikasi."
+    },
+    "/dokumen/{dokumenId}": {
+      "schema": { "$ref": "#/entities/Dokumen" },
+      "description": "Dokumen BAST, Nota (INV), dan Surat Jalan."
+    },
+    "/audit/{auditId}": {
+      "schema": { "$ref": "#/entities/Audit" },
+      "description": "Catatan audit append-only."
+    },
+    "/drive_config/{configId}": {
+      "schema": { "$ref": "#/entities/DriveConfig" },
+      "description": "Konfigurasi folder Google Drive tersinkron per akun."
+    }
+  }
+}

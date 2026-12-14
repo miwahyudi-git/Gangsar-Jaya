@@ -1,0 +1,6 @@
+{
+  "name": "Gangsar Jaya",
+  "description": "Aplikasi administrasi penjualan skala kecil untuk Gangsar Jaya dengan Cloud Firestore dan Google Drive.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
